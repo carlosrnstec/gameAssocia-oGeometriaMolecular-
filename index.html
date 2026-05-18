@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Geometria Molecular - Jogo Educacional</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --bg: #f0f4f8;
+        }
+        *, *:before, *:after {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 10px;
+            color: var(--primary);
+            touch-action: manipulation; /* Previne zoom duplo no mobile */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        /* Telas Modais */
+        #start-screen, #end-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal-box {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            max-width: 400px;
+            width: 100%;
+        }
+        .modal-box h2 { margin-top: 0; color: var(--primary); font-size: 1.5em; }
+        .modal-box p { font-size: 0.95em; color: #555; }
+        .modal-box input {
+            width: 100%; padding: 12px; margin: 8px 0;
+            border: 1px solid #ccc; border-radius: 5px; font-size: 1em;
+        }
+        .btn {
+            background-color: var(--accent); color: white;
+            border: none; padding: 12px 20px; font-size: 1.1em;
+            border-radius: 5px; cursor: pointer; margin-top: 15px; width: 100%;
+            transition: background 0.3s;
+        }
+        .btn:hover { background-color: #2980b9; }
+
+        /* Cabeçalho do Jogo */
+        #game-header {
+            display: flex; justify-content: space-between; align-items: center;
+            max-width: 1200px; margin: 0 auto 15px auto; background: white;
+            padding: 10px 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        #timer { font-size: 1.2em; font-weight: bold; color: var(--accent); }
+        #score { font-size: 1.1em; font-weight: bold; color: var(--success); }
+        .instructions { text-align: center; margin-bottom: 10px; font-size: 0.9em; color: #555; }
+
+        /* Tabuleiro do Jogo */
+        #game-board {
+            display: flex; justify-content: space-between; 
+            gap: 15px; max-width: 1200px; margin: 0 auto;
+        }
+        .column {
+            flex: 1; background: white; padding: 15px;
+            border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            min-width: 0; /* Previne overflow no flex */
+        }
+        h2 { text-align: center; border-bottom: 2px solid var(--accent); padding-bottom: 10px; margin-top: 0; font-size: 1.3em; }
+
+        /* Moléculas */
+        #molecules-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 10px;
+        }
+        .molecule {
+            background-color: var(--danger); color: white;
+            padding: 10px; border-radius: 8px;
+            cursor: pointer; text-align: center; font-weight: bold; font-size: 1.2em;
+            transition: transform 0.2s, background-color 0.3s, box-shadow 0.3s;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            min-height: 90px;
+        }
+        .molecule:active { transform: scale(0.95); }
+        .molecule.dragging { opacity: 0.5; }
+        .molecule.selected {
+            background-color: #c0392b; 
+            box-shadow: 0 0 0 4px #f1c40f, 0 4px 8px rgba(0,0,0,0.3);
+            transform: scale(1.05);
+        }
+        .molecule.correct {
+            background-color: var(--success); cursor: default;
+            box-shadow: none; transform: scale(1);
+        }
+        .molecule.wrong { animation: shake 0.5s; background-color: #922B21; }
+        
+        .formula-text { display: none; font-size: 1.4em; }
+        .molecule.correct .visual-container { display: none; }
+        .molecule.correct .formula-text { display: block; }
+
+        /* Geometrias */
+        .geometry-card {
+            border: 2px dashed #bdc3c7; border-radius: 8px;
+            padding: 10px; margin-bottom: 10px; min-height: 80px;
+            background-color: #fafafa; transition: border-color 0.3s, background 0.3s;
+        }
+        .geometry-title { text-align: center; font-size: 1.1em; font-weight: bold; margin-bottom: 5px; }
+        .drop-zone { min-height: 50px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        .geometry-card.drag-over, .geometry-card.selected-target { 
+            border-color: var(--accent); background-color: #e8f4fc; border-style: solid; 
+        }
+
+        /* Responsivo para Celulares */
+        @media (max-width: 768px) {
+            body { padding: 5px; }
+            #game-board {
+                flex-direction: column;
+            }
+            .modal-box { padding: 20px; }
+            h2 { font-size: 1.2em; }
+            #molecules-container {
+                grid-template-columns: repeat(2, 1fr); /* 2 colunas no mobile */
+            }
+            .molecule { min-height: 80px; padding: 8px; }
+            .geometry-card { margin-bottom: 8px; }
+            .visual-container svg { max-width: 80px; height: auto; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Tela Inicial -->
+    <div id="start-screen">
+        <div class="modal-box">
+            <h2>🏫 Jogo de Geometria Molecular</h2>
+            <p>Associe cada molécula à sua geometria espacial. Arraste ou clique nas moléculas e depois na geometria correta.</p>
+            <input type="text" id="student-name" placeholder="Nome do Aluno">
+            <input type="text" id="student-class" placeholder="Turma / Série (ex: 2º Ano B)">
+            <button type="button" class="btn" onclick="startGame()">Iniciar Jogo</button>
+        </div>
+    </div>
+
+    <!-- Tela Final -->
+    <div id="end-screen" style="display: none;">
+        <div class="modal-box">
+            <h2>🎉 Parabéns! 🎉</h2>
+            <p>Você associou todas as moléculas corretamente!</p>
+            <div style="text-align: left; background: #f0f4f8; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                <p><strong>Aluno:</strong> <span id="result-name"></span></p>
+                <p><strong>Turma:</strong> <span id="result-class"></span></p>
+                <p><strong>Tempo:</strong> <span id="result-time" style="color: var(--accent); font-weight: bold;"></span></p>
+                <p><strong>Erros:</strong> <span id="result-mistakes" style="color: var(--danger); font-weight: bold;"></span></p>
+            </div>
+            <button type="button" class="btn" onclick="resetGame()">Jogar Novamente</button>
+        </div>
+    </div>
+
+    <!-- Jogo Principal -->
+    <div id="game-container" style="display: none;">
+        <div id="game-header">
+            <div>⏱️ <span id="timer">00:00</span></div>
+            <div>✅ <span id="score">0</span>/10</div>
+        </div>
+        <div class="instructions">📱 Toque na molécula e depois na geometria. 🖱️ No PC, pode arrastar.</div>
+
+        <div id="game-board">
+            <div class="column">
+                <h2>Moléculas</h2>
+                <div id="molecules-container"></div>
+            </div>
+            <div class="column">
+                <h2>Geometrias</h2>
+                <div id="geometries-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const gameData = [
+            { 
+                id: 1, geom: "Linear", formula: "CO<sub>2</sub>",
+                visual: `<svg viewBox="0 0 120 50" width="100%" style="max-width:120px; height:auto;"><line x1="20" y1="25" x2="45" y2="25" stroke="white" stroke-width="4"/><line x1="20" y1="31" x2="45" y2="31" stroke="white" stroke-width="4"/><circle cx="15" cy="25" r="12" fill="#e74c3c"/><text x="15" y="30" fill="white" text-anchor="middle" font-size="14" font-weight="bold">O</text><circle cx="60" cy="25" r="12" fill="#333"/><text x="60" y="30" fill="white" text-anchor="middle" font-size="14" font-weight="bold">C</text><line x1="75" y1="25" x2="100" y2="25" stroke="white" stroke-width="4"/><line x1="75" y1="31" x2="100" y2="31" stroke="white" stroke-width="4"/><circle cx="105" cy="25" r="12" fill="#e74c3c"/><text x="105" y="30" fill="white" text-anchor="middle" font-size="14" font-weight="bold">O</text></svg>`
+            },
+            { 
+                id: 2, geom: "Linear", formula: "BeCl<sub>2</sub>",
+                visual: `<svg viewBox="0 0 120 50" width="100%" style="max-width:120px; height:auto;"><line x1="25" y1="25" x2="45" y2="25" stroke="white" stroke-width="4"/><circle cx="15" cy="25" r="14" fill="#27ae60"/><text x="15" y="30" fill="white" text-anchor="middle" font-size="12" font-weight="bold">Cl</text><circle cx="60" cy="25" r="12" fill="#8e44ad"/><text x="60" y="30" fill="white" text-anchor="middle" font-size="12" font-weight="bold">Be</text><line x1="75" y1="25" x2="95" y2="25" stroke="white" stroke-width="4"/><circle cx="105" cy="25" r="14" fill="#27ae60"/><text x="105" y="30" fill="white" text-anchor="middle" font-size="12" font-weight="bold">Cl</text></svg>`
+            },
+            { 
+                id: 3, geom: "Angular", formula: "H<sub>2</sub>O",
+                visual: `<svg viewBox="0 0 120 70" width="100%" style="max-width:120px; height:auto;"><line x1="30" y1="45" x2="55" y2="25" stroke="white" stroke-width="4"/><circle cx="25" cy="50" r="12" fill="#95a5a6"/><text x="25" y="55" fill="white" text-anchor="middle" font-size="14" font-weight="bold">H</text><circle cx="60" cy="20" r="14" fill="#e74c3c"/><text x="60" y="25" fill="white" text-anchor="middle" font-size="14" font-weight="bold">O</text><line x1="75" y1="25" x2="95" y2="45" stroke="white" stroke-width="4"/><circle cx="100" cy="50" r="12" fill="#95a5a6"/><text x="100" y="55" fill="white" text-anchor="middle" font-size="14" font-weight="bold">H</text></svg>`
+            },
+            { 
+                id: 4, geom: "Angular", formula: "SO<sub>2</sub>",
+                visual: `<svg viewBox="0 0 120 70" width="100%" style="max-width:120px; height:auto;"><line x1="30" y1="45" x2="50" y2="25" stroke="white" stroke-width="4"/><line x1="35" y1="50" x2="55" y2="30" stroke="white" stroke-width="4"/><circle cx="25" cy="50" r="12" fill="#e74c3c"/><text x="25" y="55" fill="white" text-anchor="middle" font-size="14" font-weight="bold">O</text><circle cx="60" cy="20" r="14" fill="#f1c40f"/><text x="60" y="25" fill="#333" text-anchor="middle" font-size="14" font-weight="bold">S</text><line x1="75" y1="25" x2="95" y2="45" stroke="white" stroke-width="4"/><line x1="70" y1="30" x2="90" y2="50" stroke="white" stroke-width="4"/><circle cx="100" cy="50" r="12" fill="#e74c3c"/><text x="100" y="55" fill="white" text-anchor="middle" font-size="14" font-weight="bold">O</text></svg>`
+            },
+            { 
+                id: 5, geom: "Tetraédrica", formula: "CH<sub>4</sub>",
+                visual: `<svg viewBox="0 0 120 80" width="100%" style="max-width:120px; height:auto;"><line x1="60" y1="40" x2="60" y2="15" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="60" y2="65" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="30" y2="40" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="90" y2="40" stroke="white" stroke-width="3"/><circle cx="60" cy="40" r="12" fill="#333"/><text x="60" y="45" fill="white" text-anchor="middle" font-size="14" font-weight="bold">C</text><circle cx="60" cy="10" r="10" fill="#95a5a6"/><text x="60" y="14" fill="white" text-anchor="middle" font-size="11" font-weight="bold">H</text><circle cx="60" cy="70" r="10" fill="#95a5a6"/><text x="60" y="74" fill="white" text-anchor="middle" font-size="11" font-weight="bold">H</text><circle cx="25" cy="40" r="10" fill="#95a5a6"/><text x="25" y="44" fill="white" text-anchor="middle" font-size="11" font-weight="bold">H</text><circle cx="95" cy="40" r="10" fill="#95a5a6"/><text x="95" y="44" fill="white" text-anchor="middle" font-size="11" font-weight="bold">H</text></svg>`
+            },
+            { 
+                id: 6, geom: "Tetraédrica", formula: "CCl<sub>4</sub>",
+                visual: `<svg viewBox="0 0 120 80" width="100%" style="max-width:120px; height:auto;"><line x1="60" y1="40" x2="60" y2="15" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="60" y2="65" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="30" y2="40" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="90" y2="40" stroke="white" stroke-width="3"/><circle cx="60" cy="40" r="12" fill="#333"/><text x="60" y="45" fill="white" text-anchor="middle" font-size="14" font-weight="bold">C</text><circle cx="60" cy="10" r="12" fill="#27ae60"/><text x="60" y="14" fill="white" text-anchor="middle" font-size="10" font-weight="bold">Cl</text><circle cx="60" cy="70" r="12" fill="#27ae60"/><text x="60" y="74" fill="white" text-anchor="middle" font-size="10" font-weight="bold">Cl</text><circle cx="25" cy="40" r="12" fill="#27ae60"/><text x="25" y="44" fill="white" text-anchor="middle" font-size="10" font-weight="bold">Cl</text><circle cx="95" cy="40" r="12" fill="#27ae60"/><text x="95" y="44" fill="white" text-anchor="middle" font-size="10" font-weight="bold">Cl</text></svg>`
+            },
+            { 
+                id: 7, geom: "Piramidal", formula: "NH<sub>3</sub>",
+                visual: `<svg viewBox="0 0 120 80" width="100%" style="max-width:120px; height:auto;"><line x1="60" y1="40" x2="40" y2="65" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="80" y2="65" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="60" y2="15" stroke="white" stroke-width="3"/><circle cx="60" cy="40" r="14" fill="#2980b9"/><text x="60" y="45" fill="white" text-anchor="middle" font-size="14" font-weight="bold">N</text><circle cx="35" cy="70" r="10" fill="#95a5a6"/><text x="35" y="74" fill="white" text-anchor="middle" font-size="11" font-weight="bold">H</text><circle cx="85" cy="70" r="10" fill="#95a5a6"/><text x="85" y="74" fill="white" text-anchor="middle" font-size="11" font-weight="bold">H</text><circle cx="60" cy="10" r="10" fill="#95a5a6"/><text x="60" y="14" fill="white" text-anchor="middle" font-size="11" font-weight="bold">H</text></svg>`
+            },
+            { 
+                id: 8, geom: "Piramidal", formula: "PCl<sub>3</sub>",
+                visual: `<svg viewBox="0 0 120 80" width="100%" style="max-width:120px; height:auto;"><line x1="60" y1="40" x2="35" y2="65" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="85" y2="65" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="60" y2="15" stroke="white" stroke-width="3"/><circle cx="60" cy="40" r="14" fill="#e67e22"/><text x="60" y="45" fill="white" text-anchor="middle" font-size="14" font-weight="bold">P</text><circle cx="30" cy="70" r="12" fill="#27ae60"/><text x="30" y="74" fill="white" text-anchor="middle" font-size="10" font-weight="bold">Cl</text><circle cx="90" cy="70" r="12" fill="#27ae60"/><text x="90" y="74" fill="white" text-anchor="middle" font-size="10" font-weight="bold">Cl</text><circle cx="60" cy="10" r="12" fill="#27ae60"/><text x="60" y="14" fill="white" text-anchor="middle" font-size="10" font-weight="bold">Cl</text></svg>`
+            },
+            { 
+                id: 9, geom: "Trigonal Plana", formula: "BF<sub>3</sub>",
+                visual: `<svg viewBox="0 0 120 80" width="100%" style="max-width:120px; height:auto;"><line x1="60" y1="40" x2="35" y2="15" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="85" y2="15" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="60" y2="70" stroke="white" stroke-width="3"/><circle cx="60" cy="40" r="12" fill="#e84393"/><text x="60" y="45" fill="white" text-anchor="middle" font-size="14" font-weight="bold">B</text><circle cx="30" cy="10" r="12" fill="#00cec9"/><text x="30" y="14" fill="white" text-anchor="middle" font-size="11" font-weight="bold">F</text><circle cx="90" cy="10" r="12" fill="#00cec9"/><text x="90" y="14" fill="white" text-anchor="middle" font-size="11" font-weight="bold">F</text><circle cx="60" cy="75" r="12" fill="#00cec9"/><text x="60" y="79" fill="white" text-anchor="middle" font-size="11" font-weight="bold">F</text></svg>`
+            },
+            { 
+                id: 10, geom: "Trigonal Plana", formula: "SO<sub>3</sub>",
+                visual: `<svg viewBox="0 0 120 80" width="100%" style="max-width:120px; height:auto;"><line x1="60" y1="40" x2="35" y2="15" stroke="white" stroke-width="3"/><line x1="55" y1="45" x2="30" y2="20" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="85" y2="15" stroke="white" stroke-width="3"/><line x1="65" y1="45" x2="90" y2="20" stroke="white" stroke-width="3"/><line x1="60" y1="40" x2="60" y2="70" stroke="white" stroke-width="3"/><line x1="55" y1="45" x2="55" y2="75" stroke="white" stroke-width="3"/><circle cx="60" cy="40" r="14" fill="#f1c40f"/><text x="60" y="45" fill="#333" text-anchor="middle" font-size="14" font-weight="bold">S</text><circle cx="30" cy="10" r="12" fill="#e74c3c"/><text x="30" y="14" fill="white" text-anchor="middle" font-size="11" font-weight="bold">O</text><circle cx="90" cy="10" r="12" fill="#e74c3c"/><text x="90" y="14" fill="white" text-anchor="middle" font-size="11" font-weight="bold">O</text><circle cx="55" cy="75" r="12" fill="#e74c3c"/><text x="55" y="79" fill="white" text-anchor="middle" font-size="11" font-weight="bold">O</text></svg>`
+            }
+        ];
+
+        const geometries = ["Linear", "Angular", "Tetraédrica", "Piramidal", "Trigonal Plana"];
+        
+        let score = 0;
+        let mistakes = 0; // Variável adicionada para contabilizar erros
+        let timerInterval;
+        let seconds = 0;
+        let studentName = "";
+        let studentClass = "";
+        let selectedMolId = null;
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function startGame() {
+            studentName = document.getElementById('student-name').value || "Aluno";
+            studentClass = document.getElementById('student-class').value || "Não informada";
+            
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-container').style.display = 'block';
+            
+            initBoard();
+            startTimer();
+        }
+
+        function startTimer() {
+            seconds = 0;
+            document.getElementById('timer').innerText = "00:00";
+            timerInterval = setInterval(() => {
+                seconds++;
+                const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const s = (seconds % 60).toString().padStart(2, '0');
+                document.getElementById('timer').innerText = `${m}:${s}`;
+            }, 1000);
+        }
+
+        function initBoard() {
+            score = 0;
+            mistakes = 0; // Reinicia a contagem de erros
+            selectedMolId = null;
+            document.getElementById('score').innerText = score;
+            
+            const molContainer = document.getElementById('molecules-container');
+            const geoContainer = document.getElementById('geometries-container');
+            molContainer.innerHTML = '';
+            geoContainer.innerHTML = '';
+
+            const shuffledMolecules = [...gameData];
+            shuffle(shuffledMolecules);
+
+            shuffledMolecules.forEach(mol => {
+                const div = document.createElement('div');
+                div.className = 'molecule';
+                div.id = 'mol-' + mol.id;
+                div.draggable = true; // Para PC
+                div.dataset.geom = mol.geom;
+                
+                div.innerHTML = `
+                    <div class="visual-container">${mol.visual}</div>
+                    <div class="formula-text">${mol.formula}</div>
+                `;
+                
+                // Eventos de arrastar (PC)
+                div.addEventListener('dragstart', dragStart);
+                div.addEventListener('dragend', dragEnd);
+                
+                // Evento de clique/toque (Mobile e PC)
+                div.addEventListener('click', handleMoleculeClick);
+                
+                molContainer.appendChild(div);
+            });
+
+            geometries.forEach(geo => {
+                const card = document.createElement('div');
+                card.className = 'geometry-card';
+                
+                const title = document.createElement('div');
+                title.className = 'geometry-title';
+                title.innerText = geo;
+                
+                const dropZone = document.createElement('div');
+                dropZone.className = 'drop-zone';
+                dropZone.dataset.geom = geo;
+                
+                // Eventos de arrastar (PC)
+                dropZone.addEventListener('dragover', dragOver);
+                dropZone.addEventListener('dragenter', dragEnter);
+                dropZone.addEventListener('dragleave', dragLeave);
+                dropZone.addEventListener('drop', drop);
+                
+                card.appendChild(title);
+                card.appendChild(dropZone);
+                
+                // Evento de clique/toque no card inteiro (Mobile e PC)
+                card.addEventListener('click', () => handleGeometryClick(geo, dropZone, card));
+                
+                geoContainer.appendChild(card);
+            });
+        }
+
+        // --- SISTEMA DE CLIQUE/TOQUE (Mobile First) ---
+        function handleMoleculeClick(e) {
+            const molElement = e.currentTarget;
+            if (molElement.classList.contains('correct')) return;
+
+            // Se já estava selecionado, desseleciona
+            if (selectedMolId === molElement.id) {
+                molElement.classList.remove('selected');
+                selectedMolId = null;
+                clearGeoHighlights();
+                return;
+            }
+
+            // Desseleciona o anterior e seleciona o novo
+            document.querySelectorAll('.molecule.selected').forEach(el => el.classList.remove('selected'));
+            molElement.classList.add('selected');
+            selectedMolId = molElement.id;
+            
+            // Destaca os cards de geometria possíveis
+            clearGeoHighlights();
+            document.querySelectorAll('.geometry-card').forEach(card => {
+                if(card.querySelector('.drop-zone').dataset.geom === molElement.dataset.geom) {
+                    card.classList.add('selected-target');
+                }
+            });
+        }
+
+        function handleGeometryClick(geo, dropZone, card) {
+            if (!selectedMolId) return; // Precisa ter selecionado uma molécula antes
+            
+            const molElement = document.getElementById(selectedMolId);
+            if (molElement.dataset.geom === geo) {
+                checkAnswer(molElement, dropZone);
+            } else {
+                mistakes++; // Incrementa erro ao clicar no lugar errado
+                molElement.classList.add('wrong');
+                setTimeout(() => molElement.classList.remove('wrong'), 500);
+            }
+            
+            // Limpa a seleção
+            molElement.classList.remove('selected');
+            selectedMolId = null;
+            clearGeoHighlights();
+        }
+
+        function clearGeoHighlights() {
+            document.querySelectorAll('.geometry-card.selected-target').forEach(el => el.classList.remove('selected-target'));
+        }
+
+        // --- SISTEMA DE ARRASTAR (PC) ---
+        function dragStart(e) {
+            e.dataTransfer.setData('text/plain', e.target.id);
+            setTimeout(() => e.target.classList.add('dragging'), 0);
+            selectedMolId = null; // Cancela seleção de clique se começar a arrastar
+            clearGeoHighlights();
+        }
+
+        function dragEnd(e) {
+            e.target.classList.remove('dragging');
+        }
+
+        function dragOver(e) {
+            e.preventDefault();
+        }
+
+        function dragEnter(e) {
+            e.preventDefault();
+            const card = e.target.closest('.geometry-card');
+            if(card) card.classList.add('drag-over');
+        }
+
+        function dragLeave(e) {
+            const card = e.target.closest('.geometry-card');
+            if(card) card.classList.remove('drag-over');
+        }
+
+        function drop(e) {
+            e.preventDefault();
+            const dropZone = e.target.closest('.drop-zone');
+            if (!dropZone) return;
+
+            const card = dropZone.closest('.geometry-card');
+            card.classList.remove('drag-over');
+
+            const molId = e.dataTransfer.getData('text/plain');
+            const molElement = document.getElementById(molId);
+
+            checkAnswer(molElement, dropZone);
+        }
+
+        // --- LÓGICA PRINCIPAL ---
+        function checkAnswer(molElement, dropZone) {
+            const molGeom = molElement.dataset.geom;
+            const targetGeom = dropZone.dataset.geom;
+
+            if (molGeom === targetGeom) {
+                molElement.classList.remove('wrong');
+                molElement.classList.add('correct');
+                molElement.draggable = false;
+                dropZone.appendChild(molElement);
+                
+                score++;
+                document.getElementById('score').innerText = score;
+                
+                if (score === gameData.length) {
+                    endGame();
+                }
+            } else {
+                mistakes++; // Incrementa erro ao soltar no lugar errado
+                molElement.classList.add('wrong');
+                setTimeout(() => molElement.classList.remove('wrong'), 500);
+            }
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            const finalTime = `${m}:${s}`;
+
+            document.getElementById('result-name').innerText = studentName;
+            document.getElementById('result-class').innerText = studentClass;
+            document.getElementById('result-time').innerText = finalTime;
+            document.getElementById('result-mistakes').innerText = mistakes; // Exibe os erros na tela final
+            
+            setTimeout(() => {
+                document.getElementById('end-screen').style.display = 'flex';
+            }, 600);
+        }
+
+        function resetGame() {
+            document.getElementById('end-screen').style.display = 'none';
+            document.getElementById('game-container').style.display = 'none';
+            document.getElementById('start-screen').style.display = 'flex';
+            document.getElementById('student-name').value = '';
+            document.getElementById('student-class').value = '';
+        }
+    </script>
+</body>
+</html>
